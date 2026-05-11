@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  OPERATOR
+  AUDITOR
+}
+
+enum ProductStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum QuoteStatus {
+  PENDING
+  ORDERED
+  EXPIRED
+}
+
+enum PolicyStatus {
+  ACTIVE
+  PENDING
+  EXPIRED
+  SURRENDERED
+}
+
+enum ClaimStatus {
+  PENDING
+  PROCESSING
+  APPROVED
+  REJECTED
+  CLOSED
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique
+  passwordHash String
+  name         String
+  role         Role     @default(ADMIN)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Customer {
+  id          Int        @id @default(autoincrement())
+  name        String
+  phone       String     @unique
+  idNumber    String     @unique
+  customerType String
+  labels      String
+  vehicles    Vehicle[]
+  policies    Policy[]
+  quotes      Quote[]
+  claims      Claim[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Vehicle {
+  id            Int       @id @default(autoincrement())
+  customerId    Int
+  plateNumber   String    @unique
+  vin           String    @unique
+  brand         String
+  model         String
+  usageYears    Int
+  annualMileage Int
+  customer      Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  policies      Policy[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Product {
+  id              Int            @id @default(autoincrement())
+  name            String         @unique
+  category        String
+  coverageAmount  Decimal        @db.Decimal(12, 2)
+  premiumRate     Decimal        @db.Decimal(8, 4)
+  deductible      Decimal        @db.Decimal(12, 2)
+  status          ProductStatus  @default(ACTIVE)
+  description     String
+  sortOrder       Int            @default(0)
+  quotes          Quote[]
+  policies        Policy[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+model Quote {
+  id              Int         @id @default(autoincrement())
+  customerId      Int?
+  customerName    String
+  phone           String
+  plateNumber     String
+  vehicleBrand    String
+  vehicleModel    String
+  usageYears      Int
+  city            String
+  productId       Int?
+  productName     String
+  estimatePremium Decimal     @db.Decimal(12, 2)
+  status          QuoteStatus @default(PENDING)
+  customer        Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  product         Product?    @relation(fields: [productId], references: [id], onDelete: SetNull)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+model Policy {
+  id              Int           @id @default(autoincrement())
+  policyNo        String        @unique
+  customerId      Int
+  vehicleId       Int
+  productId       Int
+  premium        Decimal       @db.Decimal(12, 2)
+  coverageAmount  Decimal       @db.Decimal(12, 2)
+  startDate       DateTime
+  endDate         DateTime
+  status          PolicyStatus  @default(ACTIVE)
+  salesperson     String
+  note            String?
+  customer        Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  vehicle         Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  product         Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  claims          Claim[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([status, startDate])
+}
+
+model Claim {
+  id              Int          @id @default(autoincrement())
+  claimNo         String       @unique
+  customerId      Int
+  policyId        Int
+  accidentDate    DateTime
+  location        String
+  description     String
+  estimatedLoss   Decimal      @db.Decimal(12, 2)
+  status          ClaimStatus  @default(PENDING)
+  handler         String
+  result          String?
+  customer        Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  policy          Policy       @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model Faq {
+  id          Int      @id @default(autoincrement())
+  category    String
+  question    String   @unique
+  answer      String
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
